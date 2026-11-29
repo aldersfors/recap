@@ -53,6 +53,29 @@ func (g GitHubCollector) Collect(ctx context.Context, from, to time.Time) ([]Ite
 	return g.Client.Collect(ctx, q)
 }
 
+// Source names a collector, so an error says which forge failed.
+type Source struct {
+	Name      string
+	Collector Collector
+}
+
+// MultiCollector runs each source in turn and merges what they gather. Repos
+// live on one forge each, so the merged items need no further grouping.
+type MultiCollector []Source
+
+func (m MultiCollector) Collect(ctx context.Context, from, to time.Time) ([]Item, error) {
+	var items []Item
+	for _, s := range m {
+		got, err := s.Collector.Collect(ctx, from, to)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", s.Name, err)
+		}
+		items = append(items, got...)
+	}
+	sortItems(items)
+	return items, nil
+}
+
 var gitlabBot = regexp.MustCompile(`^(project|group)_\d+_bot`)
 
 // isBot reports GitHub app logins and GitLab project or group access-token users.
@@ -75,13 +98,18 @@ func filterAndSort(items []Item, include map[string]bool, exclude []string, excl
 		}
 		return excluded[author] || (excludeBots && isBot(it.Author))
 	})
+	sortItems(items)
+	return items
+}
+
+// sortItems orders items by repo, then by time.
+func sortItems(items []Item) {
 	sort.SliceStable(items, func(i, j int) bool {
 		if items[i].Repo != items[j].Repo {
 			return items[i].Repo < items[j].Repo
 		}
 		return items[i].At.Before(items[j].At)
 	})
-	return items
 }
 
 // ForStorage returns a copy of items fit for activity.json: email authors

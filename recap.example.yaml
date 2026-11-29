@@ -8,8 +8,10 @@ team:
   name: Platform
   audience: the whole organization
 
-# github or gitlab. Only the matching block below is used.
-forge: github
+# Optional: github or gitlab to scan only that forge. Leave it out to scan every
+# forge whose block below lists repos, projects or topics. A repo lives on one
+# forge: remove it from github.repos once it is on gitlab.projects.
+# forge: github
 
 github:
   org: your-org
