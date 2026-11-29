@@ -84,6 +84,49 @@ func TestGetPagesRefusesNextOnAnotherHost(t *testing.T) {
 	}
 }
 
+// stubCollector returns fixed items, or err.
+type stubCollector struct {
+	items []Item
+	err   error
+}
+
+func (s stubCollector) Collect(context.Context, time.Time, time.Time) ([]Item, error) {
+	return s.items, s.err
+}
+
+func TestMultiCollectorMergesAndSorts(t *testing.T) {
+	day := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+	m := MultiCollector{
+		{Name: "github", Collector: stubCollector{items: []Item{{Repo: "platform", At: day.Add(time.Hour)}}}},
+		{Name: "gitlab", Collector: stubCollector{items: []Item{{Repo: "infra", At: day}, {Repo: "infra", At: day.Add(-time.Hour)}}}},
+	}
+	got, err := m.Collect(context.Background(), day, day.AddDate(0, 0, 7))
+	if err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+	var repos []string
+	for _, it := range got {
+		repos = append(repos, it.Repo)
+	}
+	if !slices.Equal(repos, []string{"infra", "infra", "platform"}) {
+		t.Errorf("repos = %v, want infra, infra, platform", repos)
+	}
+	if !got[0].At.Before(got[1].At) {
+		t.Errorf("infra items not ordered by time: %v, %v", got[0].At, got[1].At)
+	}
+}
+
+func TestMultiCollectorNamesFailingForge(t *testing.T) {
+	m := MultiCollector{
+		{Name: "github", Collector: stubCollector{}},
+		{Name: "gitlab", Collector: stubCollector{err: fmt.Errorf("401 Unauthorized")}},
+	}
+	_, err := m.Collect(context.Background(), time.Time{}, time.Time{})
+	if err == nil || !strings.HasPrefix(err.Error(), "gitlab: ") {
+		t.Fatalf("err = %v, want it to name gitlab", err)
+	}
+}
+
 func TestStoredItemsDropEmailAuthors(t *testing.T) {
 	in := []Item{{Kind: KindMR, Author: "alice"}, {Kind: KindCommit, Author: "Bob@Corp.example"}}
 	got := ForStorage(in)

@@ -186,7 +186,7 @@ func (c *draftCmd) Run(ctx context.Context) error {
 		stats := activity.PlaneStats(completed)
 		fmt.Fprintf(os.Stderr, "Completed in Plane: %d tickets, %d epics.\n", stats.Tickets, stats.Epics)
 		body = issue.WithStats(body, stats.Line(weeks))
-	} else if cfg.Forge == config.ForgeGitHub && cfg.GitHub.TicketsRepo != "" {
+	} else if cfg.HasForge(config.ForgeGitHub) && cfg.GitHub.TicketsRepo != "" {
 		stats, err := closedTickets(ctx, cfg, from, to)
 		if err != nil {
 			return err
@@ -213,7 +213,7 @@ func brief(cfg *config.Config) summarize.Brief {
 	case cfg.Plane.Enabled():
 		b.TicketRef = strings.ToUpper(cfg.Plane.Projects[0]) + "-123"
 		b.PlaneProjects = cfg.Plane.Projects
-	case cfg.Forge == config.ForgeGitHub && cfg.GitHub.TicketsRepo != "":
+	case cfg.HasForge(config.ForgeGitHub) && cfg.GitHub.TicketsRepo != "":
 		b.TicketRef = cfg.GitHub.Org + "/" + cfg.GitHub.TicketsRepo + "#123"
 	}
 	return b
@@ -232,7 +232,7 @@ func epics(ctx context.Context, cfg *config.Config, plane *activity.Plane, b sum
 	switch {
 	case plane != nil:
 		found = plane.Epics(ctx, tickets)
-	case cfg.Forge == config.ForgeGitHub && cfg.GitHub.TicketsRepo != "":
+	case cfg.HasForge(config.ForgeGitHub) && cfg.GitHub.TicketsRepo != "":
 		token, err := activity.Token()
 		if err != nil {
 			return nil, err
@@ -268,40 +268,59 @@ func newPlane(cfg *config.Config) (*activity.Plane, error) {
 	return activity.NewPlane(cfg.Plane.BaseURL, cfg.Plane.Workspace, token), nil
 }
 
-// newCollector returns the collector for cfg.Forge and a label for progress output.
+// newCollector returns the collector for each forge cfg scans, and a label for
+// progress output. A single forge is returned as is; several are merged.
 func newCollector(cfg *config.Config) (activity.Collector, string, error) {
-	if cfg.Forge == config.ForgeGitLab {
+	var sources activity.MultiCollector
+	var labels []string
+	for _, forge := range cfg.Forges() {
+		src, label, err := forgeSource(cfg, forge)
+		if err != nil {
+			return nil, "", err
+		}
+		sources = append(sources, src)
+		labels = append(labels, label)
+	}
+	if len(sources) == 1 {
+		return sources[0].Collector, labels[0], nil
+	}
+	return sources, strings.Join(labels, " and "), nil
+}
+
+// forgeSource returns the named collector for one forge and a label for progress output.
+func forgeSource(cfg *config.Config, forge string) (activity.Source, string, error) {
+	if forge == config.ForgeGitLab {
 		gl := cfg.GitLab
 		u, err := url.Parse(gl.BaseURL)
 		if err != nil {
-			return nil, "", err
+			return activity.Source{}, "", err
 		}
 		token, err := activity.GitLabToken(u.Host)
 		if err != nil {
-			return nil, "", err
+			return activity.Source{}, "", err
 		}
-		return activity.GitLabCollector{
+		return activity.Source{Name: forge, Collector: activity.GitLabCollector{
 			Client: activity.NewGitLab(gl.BaseURL, token),
 			Query: activity.GitLabQuery{
 				Group: gl.Group, Projects: gl.Projects, Topics: gl.Topics,
 				IncludeGroups: gl.IncludeGroups, IncludeAuthors: gl.IncludeAuthors,
 				ExcludeAuthors: gl.ExcludeAuthors, ExcludeBots: gl.ExcludeBots,
 			},
-		}, u.Host + "/" + gl.Group, nil
+		}}, u.Host + "/" + gl.Group, nil
 	}
 	token, err := activity.Token()
 	if err != nil {
-		return nil, "", err
+		return activity.Source{}, "", err
 	}
 	gh := cfg.GitHub
-	return activity.GitHubCollector{
+	return activity.Source{Name: forge, Collector: activity.GitHubCollector{
 		Client: activity.NewClient(token),
 		Query: activity.Query{
 			Org: gh.Org, Repos: gh.Repos, Topics: gh.Topics,
 			ExcludeAuthors: gh.ExcludeAuthors, ExcludeBots: gh.ExcludeBots,
 			IncludeTeams: gh.IncludeTeams, IncludeAuthors: gh.IncludeAuthors,
 		},
-	}, gh.Org, nil
+	}}, gh.Org, nil
 }
 
 func (c *renderCmd) Run() error {

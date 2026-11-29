@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -40,8 +41,8 @@ func TestParseValid(t *testing.T) {
 	if cfg.Team.Name != "Platform" || cfg.Team.Audience != "the product teams" {
 		t.Errorf("team = %+v", cfg.Team)
 	}
-	if cfg.Forge != ForgeGitHub {
-		t.Errorf("Forge default = %q, want github", cfg.Forge)
+	if !slices.Equal(cfg.Forges(), []string{ForgeGitHub}) {
+		t.Errorf("Forges() = %v, want [github]", cfg.Forges())
 	}
 	if cfg.AI.Anthropic.InferenceGeo != "global" {
 		t.Errorf("anthropic inference_geo = %q", cfg.AI.Anthropic.InferenceGeo)
@@ -85,7 +86,7 @@ func TestParseInvalid(t *testing.T) {
 		name, yaml, wantErr string
 	}{
 		{"missing org", "github: {repos: [a]}\nai: {provider: anthropic, anthropic: {model: m}}", "github.org"},
-		{"no repos or topics", "github: {org: o}\nai: {provider: anthropic, anthropic: {model: m}}", "github.repos"},
+		{"no repos or topics", "github: {org: o}\nai: {provider: anthropic, anthropic: {model: m}}", "nothing to scan"},
 		{"unknown provider", "github: {org: o, repos: [a]}\nai: {provider: openai}", "ai.provider"},
 		{"anthropic without model", "github: {org: o, repos: [a]}\nai: {provider: anthropic}", "ai.anthropic.model"},
 		{"bedrock without region", "github: {org: o, repos: [a]}\nai: {provider: bedrock, bedrock: {model: m}}", "ai.bedrock.region"},
@@ -103,6 +104,10 @@ func TestParseInvalid(t *testing.T) {
 		{"plane without members", "github: {org: o, repos: [a]}\nplane: {base_url: \"https://plane.example.com\", workspace: acme, projects: [ENG]}\nai: {provider: anthropic, anthropic: {model: m}}", "plane.include_members"},
 		{"plane and tickets_repo", "github: {org: o, repos: [a], include_authors: [x], tickets_repo: project}\nplane: {base_url: \"https://plane.example.com\", workspace: acme, projects: [ENG], include_members: [alice@example.com]}\nai: {provider: anthropic, anthropic: {model: m}}", "not both"},
 		{"unknown field", "github: {org: o, repos: [a], repoz: [b]}\nai: {provider: anthropic, anthropic: {model: m}}", "repoz"},
+		{"no forge configured", "ai: {provider: anthropic, anthropic: {model: m}}", "nothing to scan"},
+		{"repo on both forges", "github: {org: o, repos: [Infra]}\ngitlab: {group: g, projects: [team/infra]}\nai: {provider: anthropic, anthropic: {model: m}}", "infra is listed under both"},
+		{"both forges with plane and tickets_repo", "github: {org: o, repos: [a], include_authors: [x], tickets_repo: project}\ngitlab: {group: g, projects: [b]}\nplane: {base_url: \"https://plane.example.com\", workspace: acme, projects: [ENG], include_members: [alice@example.com]}\nai: {provider: anthropic, anthropic: {model: m}}", "not both"},
+		{"explicit forge still validated", "forge: gitlab\ngithub: {org: o, repos: [a]}\nai: {provider: anthropic, anthropic: {model: m}}", "gitlab.group"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -158,6 +163,41 @@ ai: {provider: anthropic, anthropic: {model: m}}
 	}
 	if gl.Group != "acme/ops" || gl.Projects[0] != "infra" || gl.IncludeGroups[0] != "sre" || gl.IncludeAuthors[0] != "bob@corp.example" || !gl.ExcludeBots {
 		t.Errorf("gitlab = %+v", gl)
+	}
+}
+
+func TestForgesInferredFromBlocks(t *testing.T) {
+	tests := []struct {
+		name, yaml string
+		want       []string
+	}{
+		{"github only", "github: {org: o, repos: [a]}\nai: {provider: anthropic, anthropic: {model: m}}", []string{ForgeGitHub}},
+		{"gitlab only, no forge key", "gitlab: {group: g, projects: [a]}\nai: {provider: anthropic, anthropic: {model: m}}", []string{ForgeGitLab}},
+		{"both blocks", "github: {org: o, repos: [a]}\ngitlab: {group: g, projects: [b]}\nai: {provider: anthropic, anthropic: {model: m}}", []string{ForgeGitHub, ForgeGitLab}},
+		{"explicit forge wins over a second block", "forge: github\ngithub: {org: o, repos: [a]}\ngitlab: {group: g, projects: [b]}\nai: {provider: anthropic, anthropic: {model: m}}", []string{ForgeGitHub}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := Parse(strings.NewReader(tt.yaml))
+			if err != nil {
+				t.Fatalf("Parse: %v", err)
+			}
+			if !slices.Equal(cfg.Forges(), tt.want) {
+				t.Errorf("Forges() = %v, want %v", cfg.Forges(), tt.want)
+			}
+		})
+	}
+}
+
+func TestRepoOwnershipAcrossForges(t *testing.T) {
+	// Different names on each forge, and a GitLab project path, are fine.
+	_, err := Parse(strings.NewReader(`
+github: {org: o, repos: [platform]}
+gitlab: {group: g, projects: [team/infra]}
+ai: {provider: anthropic, anthropic: {model: m}}
+`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
 	}
 }
 

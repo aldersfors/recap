@@ -87,8 +87,11 @@ or to now if that week is still in progress.
 
 - `team.name`, `team.audience`: who writes the update and who reads it. Both go into
   the drafting prompt; `name` also titles each issue (`Platform recap 2026-W39`).
-- `forge`: `github` (default) or `gitlab`. One run scans one forge; a GitLab team uses
-  its own config file, e.g. `recap draft --config gitlab.yaml`.
+- `forge`: optional, `github` or `gitlab`. Empty scans every forge whose block below lists
+  repos, projects or topics, so one run can cover a team mid-migration. Set it to scan only
+  one forge even when both blocks are present. A repo lives on one forge: a name listed under
+  both `github.repos` and `gitlab.projects` is rejected, so remove it from GitHub once it is
+  on GitLab. Topics are not checked for overlap.
 - `github.repos`: the explicit repo list inside `github.org`.
 - `github.topics`: optional. Every non-archived org repo tagged with one of these topics
   is added to the list.
@@ -140,7 +143,7 @@ Nothing secret goes in the config.
 | Bedrock, Converse | AWS credential chain, e.g. `granted`/SSO profile, or `ai.bedrock.profile` / `ai.converse.profile` |
 | Anthropic API | `ANTHROPIC_API_KEY`, or an `ant auth login` profile |
 | Claude Code | `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, else the `claude` login. `ANTHROPIC_API_KEY` is not passed to the CLI |
-| GitLab | `GITLAB_TOKEN`, else `glab config get token --host <host>` (scope `read_api`) |
+| GitLab | `GITLAB_TOKEN`, else `glab config get token --host <host>` (scope `read_api`). Needed only when the GitLab block is scanned |
 | Plane | `PLANE_API_KEY`, a personal access token from Plane's profile settings |
 
 ## Data handling

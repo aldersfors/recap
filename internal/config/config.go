@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -25,6 +27,8 @@ const (
 	ProviderClaudeCode = "claude-code"
 )
 
+// Config is recap.yaml. Forge, when set, scans only that forge. When empty,
+// every forge whose block lists repos, projects or topics is scanned (see Forges).
 type Config struct {
 	Team        Team   `yaml:"team"`
 	Forge       string `yaml:"forge"`
@@ -136,9 +140,6 @@ func Parse(r io.Reader) (*Config, error) {
 	if cfg.Team.Audience == "" {
 		cfg.Team.Audience = "the whole organization"
 	}
-	if cfg.Forge == "" {
-		cfg.Forge = ForgeGitHub
-	}
 	if cfg.GitLab.BaseURL == "" {
 		cfg.GitLab.BaseURL = "https://gitlab.com"
 	}
@@ -148,31 +149,47 @@ func Parse(r io.Reader) (*Config, error) {
 	return &cfg, nil
 }
 
+// Forges returns the forges this run scans, in a fixed order: github, then
+// gitlab. An explicit forge wins. Otherwise a forge is active when its block
+// lists repos, projects or topics. An org or group alone does not activate a
+// forge, so a block kept for reference stays inert.
+func (c *Config) Forges() []string {
+	if c.Forge != "" {
+		return []string{c.Forge}
+	}
+	var forges []string
+	if len(c.GitHub.Repos) > 0 || len(c.GitHub.Topics) > 0 {
+		forges = append(forges, ForgeGitHub)
+	}
+	if len(c.GitLab.Projects) > 0 || len(c.GitLab.Topics) > 0 {
+		forges = append(forges, ForgeGitLab)
+	}
+	return forges
+}
+
+// HasForge reports whether forge is scanned in this run.
+func (c *Config) HasForge(forge string) bool {
+	return slices.Contains(c.Forges(), forge)
+}
+
 func (c *Config) validate() error {
 	var errs []error
-	switch c.Forge {
-	case ForgeGitHub:
-		if c.GitHub.Org == "" {
-			errs = append(errs, errors.New("github.org is required"))
+	forges := c.Forges()
+	if len(forges) == 0 {
+		errs = append(errs, errors.New("nothing to scan: list repos or topics under github, or projects or topics under gitlab"))
+	}
+	for _, forge := range forges {
+		switch forge {
+		case ForgeGitHub:
+			errs = append(errs, c.validateGitHub()...)
+		case ForgeGitLab:
+			errs = append(errs, c.validateGitLab()...)
+		default:
+			errs = append(errs, fmt.Errorf("forge must be %q or %q, got %q", ForgeGitHub, ForgeGitLab, forge))
 		}
-		if len(c.GitHub.Repos) == 0 && len(c.GitHub.Topics) == 0 {
-			errs = append(errs, errors.New("github.repos or github.topics must list at least one entry"))
-		}
-		if c.GitHub.TicketsRepo != "" && len(c.GitHub.IncludeTeams) == 0 && len(c.GitHub.IncludeAuthors) == 0 {
-			errs = append(errs, errors.New("github.tickets_repo counts only issues assigned to the team, so it needs github.include_teams or github.include_authors"))
-		}
-	case ForgeGitLab:
-		if c.GitLab.Group == "" {
-			errs = append(errs, errors.New("gitlab.group is required"))
-		}
-		if len(c.GitLab.Projects) == 0 && len(c.GitLab.Topics) == 0 {
-			errs = append(errs, errors.New("gitlab.projects or gitlab.topics must list at least one entry"))
-		}
-		if u, err := url.Parse(c.GitLab.BaseURL); err != nil || u.Scheme != "https" || u.Host == "" {
-			errs = append(errs, fmt.Errorf("gitlab.base_url must be an absolute https URL, got %q", c.GitLab.BaseURL))
-		}
-	default:
-		errs = append(errs, fmt.Errorf("forge must be %q or %q, got %q", ForgeGitHub, ForgeGitLab, c.Forge))
+	}
+	if c.HasForge(ForgeGitHub) && c.HasForge(ForgeGitLab) {
+		errs = append(errs, c.validateRepoOwnership()...)
 	}
 	if c.Plane.Enabled() {
 		if u, err := url.Parse(c.Plane.BaseURL); err != nil || u.Scheme != "https" || u.Host == "" {
@@ -184,7 +201,7 @@ func (c *Config) validate() error {
 		if len(c.Plane.IncludeMembers) == 0 {
 			errs = append(errs, errors.New("plane counts only work items assigned to the team, so it needs plane.include_members"))
 		}
-		if c.Forge == ForgeGitHub && c.GitHub.TicketsRepo != "" {
+		if c.HasForge(ForgeGitHub) && c.GitHub.TicketsRepo != "" {
 			errs = append(errs, errors.New("set either github.tickets_repo or plane, not both: there is one ticket source"))
 		}
 	}
@@ -215,4 +232,56 @@ func (c *Config) validate() error {
 		errs = append(errs, fmt.Errorf("ai.provider must be %q, %q, %q or %q, got %q", ProviderAnthropic, ProviderBedrock, ProviderConverse, ProviderClaudeCode, c.AI.Provider))
 	}
 	return errors.Join(errs...)
+}
+
+func (c *Config) validateGitHub() []error {
+	var errs []error
+	if c.GitHub.Org == "" {
+		errs = append(errs, errors.New("github.org is required"))
+	}
+	if len(c.GitHub.Repos) == 0 && len(c.GitHub.Topics) == 0 {
+		errs = append(errs, errors.New("github.repos or github.topics must list at least one entry"))
+	}
+	if c.GitHub.TicketsRepo != "" && len(c.GitHub.IncludeTeams) == 0 && len(c.GitHub.IncludeAuthors) == 0 {
+		errs = append(errs, errors.New("github.tickets_repo counts only issues assigned to the team, so it needs github.include_teams or github.include_authors"))
+	}
+	return errs
+}
+
+func (c *Config) validateGitLab() []error {
+	var errs []error
+	if c.GitLab.Group == "" {
+		errs = append(errs, errors.New("gitlab.group is required"))
+	}
+	if len(c.GitLab.Projects) == 0 && len(c.GitLab.Topics) == 0 {
+		errs = append(errs, errors.New("gitlab.projects or gitlab.topics must list at least one entry"))
+	}
+	if u, err := url.Parse(c.GitLab.BaseURL); err != nil || u.Scheme != "https" || u.Host == "" {
+		errs = append(errs, fmt.Errorf("gitlab.base_url must be an absolute https URL, got %q", c.GitLab.BaseURL))
+	}
+	return errs
+}
+
+// validateRepoOwnership rejects a repo listed under both forges. A repo lives
+// on one forge at a time: archive it on GitHub once it is on GitLab, and remove
+// it from github.repos. Names are compared case-insensitively by their last
+// path segment, as activity names repos. Topics are not checked, since they
+// cannot be resolved without calling the API.
+func (c *Config) validateRepoOwnership() []error {
+	onGitHub := map[string]bool{}
+	for _, r := range c.GitHub.Repos {
+		onGitHub[lastSegment(r)] = true
+	}
+	var errs []error
+	for _, p := range c.GitLab.Projects {
+		if name := lastSegment(p); onGitHub[name] {
+			errs = append(errs, fmt.Errorf("%s is listed under both github.repos and gitlab.projects: a repo lives on one forge, so remove it from github.repos once it is on GitLab", name))
+		}
+	}
+	return errs
+}
+
+// lastSegment returns the lowercased repo name at the end of a project path.
+func lastSegment(project string) string {
+	return strings.ToLower(project[strings.LastIndex(project, "/")+1:])
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/alecthomas/kong"
 
+	"github.com/aldersfors/recap/internal/activity"
 	"github.com/aldersfors/recap/internal/config"
 )
 
@@ -106,5 +107,42 @@ func TestBriefTicketSource(t *testing.T) {
 	cfg = &config.Config{Forge: config.ForgeGitLab, Plane: config.Plane{Workspace: "acme", Projects: []string{"eng", "ops"}}}
 	if b := brief(cfg); b.TicketRef != "ENG-123" || len(b.PlaneProjects) != 2 {
 		t.Errorf("plane brief = %+v", b)
+	}
+}
+
+func TestNewCollectorForges(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "gh-token")
+	t.Setenv("GITLAB_TOKEN", "gl-token")
+	both := `
+github: {org: acme, repos: [platform]}
+gitlab: {group: team, projects: [infra]}
+ai: {provider: claude-code}
+`
+	cfg, err := config.Parse(strings.NewReader(both))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, label, err := newCollector(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	multi, ok := c.(activity.MultiCollector)
+	if !ok || len(multi) != 2 || multi[0].Name != config.ForgeGitHub || multi[1].Name != config.ForgeGitLab {
+		t.Fatalf("collector = %T %+v, want github and gitlab sources", c, c)
+	}
+	if label != "acme and gitlab.com/team" {
+		t.Errorf("label = %q", label)
+	}
+
+	cfg, err = config.Parse(strings.NewReader("gitlab: {group: team, projects: [infra]}\nai: {provider: claude-code}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, label, err = newCollector(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := c.(activity.GitLabCollector); !ok || label != "gitlab.com/team" {
+		t.Errorf("single forge = %T, label %q; want the plain GitLab collector", c, label)
 	}
 }
