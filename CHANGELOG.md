@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.1](https://github.com/aldersfors/recap/compare/v0.6.0...v0.6.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** update aws-sdk-go-v2 monorepo ([#130](https://github.com/aldersfors/recap/issues/130)) ([e3fc601](https://github.com/aldersfors/recap/commit/e3fc6012b1fec4c5ba2fb88d9c8cfd1ad30e8b0a))
+* **deps:** update module github.com/anthropics/anthropic-sdk-go/v2 to v2.17.0 ([#129](https://github.com/aldersfors/recap/issues/129)) ([75836a1](https://github.com/aldersfors/recap/commit/75836a1d17e788ffa0f49b8f65e6839c6f635e4c))
+* **deps:** update module github.com/anthropics/anthropic-sdk-go/v2 to v2.18.0 ([#135](https://github.com/aldersfors/recap/issues/135)) ([a2f34bd](https://github.com/aldersfors/recap/commit/a2f34bde922a4eee1f31c1bbeee0c6cc336a51c6))
+* **deps:** update module github.com/aws/aws-sdk-go-v2/config to v1.33.26 ([#133](https://github.com/aldersfors/recap/issues/133)) ([5bf7d6b](https://github.com/aldersfors/recap/commit/5bf7d6b2bd629db2e94f8dd39ca57d178fb9f574))
+
 ## [0.6.0](https://github.com/aldersfors/recap/compare/v0.5.3...v0.6.0) (2026-12-04)
 
 
