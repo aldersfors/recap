@@ -8,7 +8,7 @@ require (
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/config v1.33.28
 	github.com/aws/aws-sdk-go-v2/service/bedrockruntime v1.64.4
-	github.com/yuin/goldmark/v2 v2.1.16
+	github.com/yuin/goldmark/v2 v2.1.17
 	go.yaml.in/yaml/v4 v4.0.0
 )
 
