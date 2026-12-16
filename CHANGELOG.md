@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.1](https://github.com/aldersfors/recap/compare/v0.6.0...v0.6.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** update aws-sdk-go-v2 monorepo ([#130](https://github.com/aldersfors/recap/issues/130)) ([e3fc601](https://github.com/aldersfors/recap/commit/e3fc6012b1fec4c5ba2fb88d9c8cfd1ad30e8b0a))
+* **deps:** update aws-sdk-go-v2 monorepo ([#142](https://github.com/aldersfors/recap/issues/142)) ([c05fcad](https://github.com/aldersfors/recap/commit/c05fcad89633585376441662c831a3afce88e814))
+* **deps:** update aws-sdk-go-v2 monorepo ([#149](https://github.com/aldersfors/recap/issues/149)) ([5746e82](https://github.com/aldersfors/recap/commit/5746e822b147a445827f0c09ca74e918092bbab6))
+* **deps:** update aws-sdk-go-v2 monorepo ([#154](https://github.com/aldersfors/recap/issues/154)) ([f125c71](https://github.com/aldersfors/recap/commit/f125c71f3557e62db6de703c57749986c9824d40))
+* **deps:** update module github.com/anthropics/anthropic-sdk-go/v2 to v2.17.0 ([#129](https://github.com/aldersfors/recap/issues/129)) ([75836a1](https://github.com/aldersfors/recap/commit/75836a1d17e788ffa0f49b8f65e6839c6f635e4c))
+* **deps:** update module github.com/anthropics/anthropic-sdk-go/v2 to v2.18.0 ([#135](https://github.com/aldersfors/recap/issues/135)) ([a2f34bd](https://github.com/aldersfors/recap/commit/a2f34bde922a4eee1f31c1bbeee0c6cc336a51c6))
+* **deps:** update module github.com/anthropics/anthropic-sdk-go/v2 to v2.19.0 ([#143](https://github.com/aldersfors/recap/issues/143)) ([05600dc](https://github.com/aldersfors/recap/commit/05600dc9bb491aff95c7571367664d8586c7fc6c))
+* **deps:** update module github.com/anthropics/anthropic-sdk-go/v2 to v2.20.0 ([#150](https://github.com/aldersfors/recap/issues/150)) ([1025d33](https://github.com/aldersfors/recap/commit/1025d33c0423239a9e519105af164a2cd8751acc))
+* **deps:** update module github.com/anthropics/anthropic-sdk-go/v2 to v2.21.0 ([#153](https://github.com/aldersfors/recap/issues/153)) ([0867817](https://github.com/aldersfors/recap/commit/08678171cb5c47231047ff85120855b89218e486))
+* **deps:** update module github.com/aws/aws-sdk-go-v2/config to v1.33.26 ([#133](https://github.com/aldersfors/recap/issues/133)) ([5bf7d6b](https://github.com/aldersfors/recap/commit/5bf7d6b2bd629db2e94f8dd39ca57d178fb9f574))
+* **deps:** update module github.com/yuin/goldmark/v2 to v2.1.17 ([#147](https://github.com/aldersfors/recap/issues/147)) ([84d3f57](https://github.com/aldersfors/recap/commit/84d3f57ad261a96ccc561504e1a8aa30a17293b8))
+
 ## [0.6.0](https://github.com/aldersfors/recap/compare/v0.5.3...v0.6.0) (2026-12-04)
 
 
