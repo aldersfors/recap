@@ -10,8 +10,8 @@ github.com/alecthomas/kong v1.17.0 h1:f52BVWChYMDkMkCoqkEWRuFOk/K4B5LO7xIijeLJRd
 github.com/alecthomas/kong v1.17.0/go.mod h1:wrlbXem1CWqUV5Vbmss5ISYhsVPkBb1Yo7YKJghju2I=
 github.com/alecthomas/repr v0.5.2 h1:SU73FTI9D1P5UNtvseffFSGmdNci/O6RsqzeXJtP0Qs=
 github.com/alecthomas/repr v0.5.2/go.mod h1:Fr0507jx4eOXV7AlPV6AVZLYrLIuIeSOWtW57eE/O/4=
-github.com/anthropics/anthropic-sdk-go/v2 v2.25.0 h1:IvCNQooA0NubP1g10iGC7kjnqUM4pfRP234gBzBYYEw=
-github.com/anthropics/anthropic-sdk-go/v2 v2.25.0/go.mod h1:BNnpwTpGVAmxFvpLmI8K61rZqFbzhJIYzg19qiMIN7g=
+github.com/anthropics/anthropic-sdk-go/v2 v2.27.0 h1:rLufG84cyu/iwXsJgTQpaVil9bqGQLSLzMv9ipPKeUk=
+github.com/anthropics/anthropic-sdk-go/v2 v2.27.0/go.mod h1:BNnpwTpGVAmxFvpLmI8K61rZqFbzhJIYzg19qiMIN7g=
 github.com/aws/aws-sdk-go-v2 v1.51.2 h1:qctFgj+9zkrTcCOqHm5ZlrXToyVXLPUYF2uFSO4ZGfY=
 github.com/aws/aws-sdk-go-v2 v1.51.2/go.mod h1:w2QxbADxvPZZyTa2RUgI+/pPbAHdp6q9fi5tDcNVIEE=
 github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.8.2 h1:bv5wiQvwL27c/gdQIVi7XKQdX/Vc2XPJvlX468e9LAQ=
